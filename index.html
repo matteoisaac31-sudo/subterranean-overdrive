@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Subterranean Overdrive 🌋</title>
+    <style>
+        body { margin: 0; background-color: #020205; overflow: hidden; font-family: monospace; user-select: none; }
+        canvas { display: block; }
+        
+        /* UI PRINCIPAL */
+        #ui {
+            position: absolute; top: 15px; left: 15px; color: #fff;
+            background: rgba(4, 4, 12, 0.95); padding: 15px;
+            border-radius: 8px; border: 1px solid #ff4500; pointer-events: none;
+            box-shadow: 0 0 15px rgba(255, 69, 0, 0.3); z-index: 10;
+        }
+        .bar { width: 200px; background-color: #1a1a26; border-radius: 4px; overflow: hidden; border: 1px solid #3a3a4f; margin-top: 5px; }
+        #toxin-bar { width: 0%; height: 12px; background: linear-gradient(90deg, #32cd32, #ff0000); transition: width 0.05s linear; }
+        
+        /* MENÚ DE LA TIENDA CENTRAL */
+        #shop-menu {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: rgba(6, 6, 18, 0.98); border: 2px solid #00ffff; border-radius: 12px;
+            padding: 20px; color: white; display: none; z-index: 20; width: 320px;
+            box-shadow: 0 0 25px rgba(0, 255, 255, 0.4);
+        }
+        .shop-btn {
+            background: #121224; border: 1px solid #00ffff; color: #00ffff; padding: 8px;
+            width: 100%; margin-top: 10px; cursor: pointer; font-family: monospace; font-weight: bold;
+            border-radius: 4px; transition: 0.2s;
+        }
+        .shop-btn:hover { background: #00ffff; color: #000; }
+        
+        /* RECUADROS INTERACTIVOS */
+        #action-container {
+            position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%);
+            display: flex; flex-direction: column; align-items: center; gap: 10px; z-index: 10;
+        }
+        #zone-alert {
+            background: rgba(0, 0, 0, 0.85); border: 1px solid #ffffff; padding: 10px 20px;
+            color: #fff; border-radius: 20px; font-size: 14px; display: none;
+            box-shadow: 0 0 10px rgba(255,255,255,0.2); text-align: center;
+        }
+        #interact-btn {
+            background: linear-gradient(135deg, #ff4500, #ff8c00); border: 1px solid #fff;
+            color: white; padding: 10px 24px; font-family: monospace; font-weight: bold;
+            font-size: 14px; border-radius: 8px; cursor: pointer; display: none;
+            box-shadow: 0 0 15px rgba(255, 69, 0, 0.5); transition: 0.1s;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="ui">
+        <div style="color: #ff4500; font-weight: bold; font-size: 16px; letter-spacing: 1px;">SUBTERRANEAN OVERDRIVE ☄️</div>
+        <div style="margin-top: 5px; color: #00ffff;">OPERATOR_BOT: 86g816t4812682</div>
+        <div style="margin-top: 10px; color: #ffd700; font-size: 14px; font-weight: bold;">CRÉDITOS: <span id="val-monedas">0</span> 🪙</div>
+        <div style="margin-top: 5px; color: #e0e0e0; font-size: 12px;">MATERIALES CARGADOS:</div>
+        <div style="font-size: 11px; padding-left: 10px; color: #aaa;">
+            - Roca/Carbón: <span id="r-comun">0</span><br>
+            - Cristales Neón: <span id="r-raro">0</span><br>
+            - Materia Oscura: <span id="r-epico">0</span>
+        </div>
+        <div style="margin-top: 5px; color: #e0e0e0; font-size: 12px;">INVENTARIO TOTAL: <span id="val-mochila">0</span> / <span id="max-mochila">10</span> 🪨</div>
+        <div style="margin-top: 3px; color: #00ffff; font-size: 12px;">LUCES DISP: <span id="val-luces">5</span> / <span id="max-luces">5</span> 💎</div>
+        <div style="margin-top: 3px; color: #ff6565; font-size: 11px;">RESISTENCIA TRAJE: <span id="val-res">5</span>%</div>
+        <div style="margin-top: 10px; font-size: 11px;">ESTADO CRÍTICO (SANGRE/DAÑO):</div>
+        <div class="bar"><div id="toxin-bar"></div></div>
+    </div>
+
+    <div id="shop-menu">
+        <div style="text-align: center; color: #00ffff; font-weight: bold; font-size: 16px; border-bottom: 1px solid #00ffff; padding-bottom: 8px;">CONSOLA DE MEJORAS</div>
+        <div style="margin-top: 10px; font-size: 12px; color: #aaa;">Dinero actual: <span id="shop-monedas" style="color:#ffd700;">0</span> 🪙</div>
+        <button class="shop-btn" onclick="comprarMejora('mochila')">🎒 +10 Espacio Mochila (Coste: <span id="costo-mochila">15</span>)</button>
+        <button class="shop-btn" onclick="comprarMejora('luces')">💎 +5 Almacén Luces (Coste: <span id="costo-luces">10</span>)</button>
+        <button class="shop-btn" onclick="comprarMejora('traje')">🛡️ +5% Escudo Anti-Daño (Coste: <span id="costo-traje">20</span>)</button>
+        <button class="shop-btn" style="border-color:#ff4500; color:#ff4500; margin-top:15px;" onclick="cerrarTienda()">[ SALIR ]</button>
+    </div>
+
+    <div id="action-container">
+        <div id="zone-alert">Entrando en zona...</div>
+        <button id="interact-btn" onclick="ejecutarInteraccion()">[ CLICK PARA ACCEDER ]</button>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+
+const TILE_SIZE = 40;
+let grid = {}; 
+let enemigos = [];
+let cofres = [];
+
+const player = { 
+    x: 1200, y: 1200, radius: 12, speed: 4, toxicidad: 0, angle: 0,
+    monedas: 0,
+    inv: { comun: 0, raro: 0, epico: 0 },
+    maxRocas: 10, luces: 5, maxLuces: 5, resistenciaGas: 0.05
+};
+
+const costos = { mochila: 15, luces: 10, traje: 20 };
+const camera = { x: 0, y: 0 };
+const keys = {};
+let tiendaActual = null;
+
+window.addEventListener("keydown", e => {
+    keys[e.key.toLowerCase()] = true;
+    if ((e.key.toLowerCase() === 'e' || e.key === 'Enter') && document.getElementById("interact-btn").style.display === "block") {
+        ejecutarInteraccion();
+    }
+});
+window.addEventListener("keyup", e => keys[e.key.toLowerCase()] = false);
+window.addEventListener("contextmenu", e => e.preventDefault());
+
+const MAP_TILES = 60; 
+
+// GENERACIÓN INTEGRAL DEL MAPA CON TÚNELES PRE-HECHOS, COFRES Y ENEMIGOS
+for (let x = 0; x < MAP_TILES; x++) {
+    for (let y = 0; y < MAP_TILES; y++) {
+        const key = `${x},${y}`;
+        
+        // Hub Central Base
+        if (x >= 26 && x <= 28 && y === 25) { grid[key] = { tipo: "shop_lights", gas: 0 }; }
+        else if (x >= 32 && x <= 34 && y === 25) { grid[key] = { tipo: "deposit_pad", gas: 0 }; }
+        else if ((x === 29 || x === 30 || x === 31) && y === 25) { grid[key] = { tipo: "shop_main", gas: 0 }; }
+        
+        // Perímetro base interna habitable
+        else if (Math.abs(x - 30) <= 4 && Math.abs(y - 30) <= 4) {
+            grid[key] = { tipo: "empty", gas: 0 };
+        }
+        // Minas exteriores
+        else {
+            let enZonaSeguridad = Math.abs(x - 30) <= 9 && Math.abs(y - 30) <= 9;
+            
+            // GENERADOR DE TÚNELES PRE-HECHOS MATEMÁTICOS (Uso de ondas sinusoidales para esculpir pasillos libres)
+            let esTunelPrehecho = (Math.sin(x * 0.4) * Math.cos(y * 0.4) > 0.25) && !enZonaSeguridad;
+            
+            if (esTunelPrehecho) {
+                grid[key] = { tipo: "empty", gas: 0 };
+                
+                // Spawn controlado de Cofres en túneles (0.8% de probabilidad por celda vacía)
+                if (Math.random() < 0.008) {
+                    cofres.push({ x: x * TILE_SIZE + 20, y: y * TILE_SIZE + 20, reclamado: false });
+                }
+                // Spawn de Enemigos (Drones corruptos) en túneles alejados (1.5% prob)
+                else if (Math.random() < 0.015) {
+                    enemigos.push({
+                        x: x * TILE_SIZE + 20, y: y * TILE_SIZE + 20,
+                        startX: x * TILE_SIZE + 20, startY: y * TILE_SIZE + 20,
+                        speed: 1.8, angle: Math.random() * Math.PI * 2
+                    });
+                }
+            } else {
+                let esGas = !enZonaSeguridad && (Math.random() < 0.12);
+                grid[key] = { tipo: "rock", gas: 0, esBolsaGas: esGas };
+            }
+        }
+    }
+}
+
+// NUEVO VACIADO AUTOMÁTICO DE RITMO RÁPIDO: Cada 5 segundos procesa 10 rocas variadas
+setInterval(() => {
+    let pGridX = Math.floor(player.x / TILE_SIZE);
+    let pGridY = Math.floor(player.y / TILE_SIZE);
+    
+    if (pGridX >= 32 && pGridX <= 35 && pGridY >= 24 && pGridY <= 27) {
+        let totalCargado = player.inv.comun + player.inv.raro + player.inv.epico;
+        if (totalCargado > 0) {
+            let procesadas = 0;
+            let ganancias = 0;
+            
+            // Procesar hasta un máximo de 10 unidades de lo que tenga encima
+            for (let i = 0; i < 10; i++) {
+                if (player.inv.epico > 0) { player.inv.epico--; ganancias += 15; Richmond=true; }
+                else if (player.inv.raro > 0) { player.inv.raro--; ganancias += 5; }
+                else if (player.inv.comun > 0) { player.inv.comun--; ganancias += 2; }
+                else { break; }
+                procesadas++;
+            }
+            
+            player.monedas += ganancias;
+            actualizarUI();
+            mostrarNotificacionTemporal("📦 VACIADO: ¡Procesados " + procesadas + " recursos! Ganas +" + ganancias + " 🪙");
+        }
+    }
+}, 5000);
+
+let mousePressed = false, mouseButton = -1, mouseX = 0, mouseY = 0;
+window.addEventListener("mousedown", e => { mousePressed = true; mouseButton = e.button; });
+window.addEventListener("mouseup", () => { mousePressed = false; });
+window.addEventListener("mousemove", e => { 
+    mouseX = e.clientX; mouseY = e.clientY; 
+    player.angle = Math.atan2((mouseY + camera.y) - player.y, (mouseX + camera.x) - player.x);
+});
+
+function procesar_clicks() {
+    if (!mousePressed) return;
+    const gx = Math.floor((mouseX + camera.x) / TILE_SIZE);
+    const gy = Math.floor((mouseY + camera.y) / TILE_SIZE);
+    const key = `${gx},${gy}`;
+
+    if (grid[key]) {
+        if (mouseButton === 0 && grid[key].tipo === "rock") { 
+            let totalCargado = player.inv.comun + player.inv.raro + player.inv.epico;
+            if (totalCargado < player.maxRocas) {
+                if (grid[key].esBolsaGas) grid[key].gas = 100; 
+                grid[key].tipo = "empty";
+                
+                // CÁLCULO DE RECURSOS DIFERENTES AL MINAR
+                let azar = Math.random();
+                if (azar < 0.07) { player.inv.epico++; mostrarNotificacionTemporal("¡EXTRACCIÓN CRÍTICA: Encontraste Materia Oscura! 🟣"); }
+                else if (azar < 0.25) { player.inv.raro++; mostrarNotificacionTemporal("¡Recuperaste Cristal de Neón! 💎"); }
+                else { player.inv.comun++; }
+                
+                actualizarUI();
+            } else {
+                mostrarNotificacionTemporal("¡Mochila COLAPSADA! Ve al depósito amarillo 🪨");
+            }
+            mousePressed = false; 
+        } 
+        else if (mouseButton === 2 && grid[key].tipo === "empty") { 
+            if (player.luces > 0) {
+                grid[key].tipo = "light_block"; player.luces--; actualizarUI();
+            } else {
+                mostrarNotificacionTemporal("Sin linternas en cinturón. Compra en zona cian 💎");
+            }
+            mousePressed = false;
+        }
+    }
+}
+
+function actualizarUI() {
+    let totalCargado = player.inv.comun + player.inv.raro + player.inv.epico;
+    document.getElementById("val-monedas").innerText = player.monedas;
+    document.getElementById("r-comun").innerText = player.inv.comun;
+    document.getElementById("r-raro").innerText = player.inv.raro;
+    document.getElementById("r-epico").innerText = player.inv.epico;
+    document.getElementById("val-mochila").innerText = totalCargado;
+    document.getElementById("max-mochila").innerText = player.maxRocas;
+    document.getElementById("val-luces").innerText = player.luces;
+    document.getElementById("max-luces").innerText = player.maxLuces;
+    document.getElementById("val-res").innerText = Math.round(player.resistenciaGas * 100);
+    document.getElementById("shop-monedas").innerText = player.monedas;
+}
+
+function mostrarNotificacionTemporal(texto) {
+    let box = document.getElementById("zone-alert");
+    box.innerText = texto; box.style.display = "block";
+    setTimeout(() => { if(tiendaActual === null) box.style.display = "none"; }, 3000);
+}
+
+let lastTime = performance.now();
+func_game_loop(performance.now());
+
+function func_game_loop(currentTime) {
+    let delta = (currentTime - lastTime) / 1000;
+    lastTime = currentTime;
+    if (delta > 0.05) delta = 0.05; 
+
+    procesar_clicks();
+    actualizar_logica(delta);
+    renderizar_graficos();
+
+    requestAnimationFrame(func_game_loop);
+}
+
+function actualizar_logica(delta) {
+    let targetX = player.x; let targetY = player.y;
+
+    if (keys["w"]) targetY -= player.speed;
+    if (keys["s"]) targetY += player.speed;
+    if (keys["a"]) targetX -= player.speed;
+    if (keys["d"]) targetX += player.speed;
+
+    if (!chequear_colision(targetX, player.y)) player.x = targetX;
+    if (!chequear_colision(player.x, targetY)) player.y = targetY;
+
+    camera.x = player.x - canvas.width / 2;
+    camera.y = player.y - canvas.height / 2;
+
+    simular_gas_volumetrico(delta);
+
+    // LOGICA DE COFRES (Interactuar al pasar por encima)
+    for (let c of cofres) {
+        if (!c.reclamado) {
+            let dist = Math.hypot(player.x - c.x, player.y - c.y);
+            if (dist < player.radius + 15) {
+                c.reclamado = true;
+                let botin = Math.floor(Math.random() * 21) + 15; // 15 a 35 monedas gratis
+                player.monedas += botin;
+                actualizarUI();
+                mostrarNotificacionTemporal("🏴‍☠️ ¡SQUEEZE! Abriste un cofre abandonado: +" + botin + " monedas!");
+            }
+        }
+    }
+
+    // LOGICA IA ENEMIGOS (Persecución por rango de visión)
+    for (let e of enemigos) {
+        let distanciaAlPlayer = Math.hypot(player.x - e.x, player.y - e.y);
+        
+        if (distanciaAlPlayer < 200) { // Te detectan a 5 casillas de distancia
+            let anguloAlPlayer = Math.atan2(player.y - e.y, player.x - e.x);
+            e.x += Math.cos(anguloAlPlayer) * e.speed;
+            e.y += Math.sin(anguloAlPlayer) * e.speed;
+            
+            // Colisión con jugador (Hace daño incrementando la toxicidad del traje)
+            if (distanciaAlPlayer < player.radius + 10) {
+                let danioMecanico = 22 * (1 - player.resistenciaGas);
+                player.toxicidad = Math.min(100, player.toxicidad + danioMecanico * delta);
+            }
+        } else {
+            // Patrulla básica alrededor de su zona natal
+            e.x += Math.cos(e.angle) * (e.speed * 0.4);
+            e.y += Math.sin(e.angle) * (e.speed * 0.4);
+            if (Math.random() < 0.02) e.angle = Math.random() * Math.PI * 2;
+        }
+    }
+
+    // CONTROL DE ZONAS TIENDAS
+    let pGridX = Math.floor(player.x / TILE_SIZE);
+    let pGridY = Math.floor(player.y / TILE_SIZE);
+    let alertBox = document.getElementById("zone-alert");
+    let actionBtn = document.getElementById("interact-btn");
+
+    if (pGridX >= 25 && pGridX <= 28 && pGridY >= 24 && pGridY <= 27) {
+        tiendaActual = "lights"; alertBox.style.display = "block";
+        alertBox.innerHTML = "💎 Terminal de Suministro de Células de Luz";
+        actionBtn.style.display = "block"; actionBtn.innerText = "COMPRAR 10 LUCES (Coste: 6 🪙)";
+    } else if (pGridX >= 29 && pGridX <= 31 && pGridY >= 24 && pGridY <= 27) {
+        tiendaActual = "main_console"; alertBox.style.display = "block";
+        alertBox.innerHTML = "⚡ Consola de Ingeniería Central Enlazada";
+        actionBtn.style.display = "block"; actionBtn.innerText = "ABRIR MENÚ DE MEJORAS";
+    } else if (pGridX >= 32 && pGridX <= 35 && pGridY >= 24 && pGridY <= 27) {
+        tiendaActual = "deposit"; alertBox.style.display = "block";
+        alertBox.innerHTML = "📦 Zona de Descarga Activa (Extracción cada 5s)";
+        actionBtn.style.display = "none";
+    } else {
+        tiendaActual = null; alertBox.style.display = "none"; actionBtn.style.display = "none";
+        document.getElementById("shop-menu").style.display = "none";
+    }
+
+    // Daño ambiental pasivo por gas verde
+    const pKey = `${pGridX},${pGridY}`;
+    if (grid[pKey] && grid[pKey].gas > 2) {
+        let danioFiltrado = (grid[pKey].gas * 0.5) * (1 - player.resistenciaGas);
+        player.toxicidad = Math.min(100, player.toxicidad + danioFiltrado * delta);
+    } else {
+        player.toxicidad = Math.max(0, player.toxicidad - 10 * delta);
+    }
+    document.getElementById("toxin-bar").style.width = `${player.toxicidad}%`;
+}
+
+function ejecutarInteraccion() {
+    if (tiendaActual === "lights") {
+        if (player.monedas >= 6) {
+            let totalCargado = player.inv.comun + player.inv.raro + player.inv.epico;
+            if (player.luces < player.maxLuces) {
+                player.monedas -= 6; player.luces = Math.min(player.maxLuces, player.luces + 10);
+                actualizarUI(); mostrarNotificacionTemporal("¡+10 Linternas estáticas añadidas! 💡");
+            } else { mostrarNotificacionTemporal("¡Cinturón de luces al máximo!"); }
+        } else { mostrarNotificacionTemporal("Créditos insuficientes (6 🪙)"); }
+    } else if (tiendaActual === "main_console") {
+        document.getElementById("shop-menu").style.display = "block";
+        document.getElementById("shop-monedas").innerText = player.monedas;
+    }
+}
+
+function comprarMejora(tipo) {
+    if (tipo === 'mochila' && player.monedas >= costos.mochila) {
+        player.monedas -= costos.mochila; player.maxRocas += 10;
+        costos.mochila = Math.round(costos.mochila * 1.6);
+        document.getElementById("costo-mochila").innerText = costos.mochila;
+    } else if (tipo === 'luces' && player.monedas >= costos.luces) {
+        player.monedas -= costos.luces; player.maxLuces += 5;
+        costos.luces = Math.round(costos.luces * 1.5);
+        document.getElementById("costo-luces").innerText = costos.luces;
+    } else if (tipo === 'traje' && player.monedas >= costos.traje) {
+        if (player.resistenciaGas < 0.50) {
+            player.monedas -= costos.traje; player.resistenciaGas = Math.min(0.50, player.resistenciaGas + 0.05);
+            costos.traje = Math.round(costos.traje * 1.8);
+            document.getElementById("costo-traje").innerText = costos.traje;
+        } else { mostrarNotificacionTemporal("¡Escudos reforzados al límite!"); }
+    }
+    actualizarUI();
+}
+
+function cerrarTienda() { document.getElementById("shop-menu").style.display = "none"; }
+
+function chequear_colision(px, py) {
+    const esquinas = [{ x: px-8, y: py-8 }, { x: px+8, y: py-8 }, { x: px-8, y: py+8 }, { x: px+8, y: py+8 }];
+    for (let eq of esquinas) {
+        let block = grid[`${Math.floor(eq.x / TILE_SIZE)},${Math.floor(eq.y / TILE_SIZE)}`]?.tipo;
+        if (block === "rock" || block === "shop_lights" || block === "deposit_pad" || block === "shop_main") return true;
+    }
+    return false;
+}
+
+function simular_gas_volumetrico(delta) {
+    let proximoGas = {};
+    for (let x = 0; x < MAP_TILES; x++) {
+        for (let y = 0; y < MAP_TILES; y++) { proximoGas[`${x},${y}`] = grid[`${x},${y}`].gas; }
+    }
+    for (let x = 1; x < MAP_TILES - 1; x++) {
+        for (let y = 1; y < MAP_TILES - 1; y++) {
+            const key = `${x},${y}`;
+            if (!grid[key] || grid[key].tipo === "rock" || grid[key].gas <= 0.05) continue;
+            let gasActual = grid[key].gas;
+            let vecinos = [`${x+1},${y}`, `${x-1},${y}`, `${x},${y+1}`, `${x},${y-1}`];
+            let totalDiferencias = 0; let celdasACompartir = [];
+            for (let vKey of vecinos) {
+                if (grid[vKey] && grid[vKey].tipo !== "rock") {
+                    let diff = gasActual - grid[vKey].gas;
+                    if (diff > 0) { totalDiferencias += diff; celdasACompartir.push({ key: vKey, diff: diff }); }
+                }
+            }
+            if (celdasACompartir.length > 0) {
+                for (let celda of celdasACompartir) {
+                    let cantidad = (celda.diff / totalDiferencias) * gasActual * 2.5 * delta;
+                    proximoGas[key] -= cantidad; proximoGas[celda.key] += cantidad;
+                }
+            }
+            proximoGas[key] -= gasActual * 0.001 * delta;
+        }
+    }
+    for (let x = 0; x < MAP_TILES; x++) {
+        for (let y = 0; y < MAP_TILES; y++) { grid[`${x},${y}`].gas = Math.max(0, Math.min(100, proximoGas[`${x},${y}`])); }
+    }
+}
+
+function renderizar_graficos() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.save(); ctx.translate(-camera.x, -camera.y);
+
+    // Dibujar Celdas base
+    for (const key in grid) {
+        const [gx, gy] = key.split(",").map(Number);
+        const tileX = gx * TILE_SIZE; const tileY = gy * TILE_SIZE;
+
+        if (grid[key].tipo === "rock") {
+            ctx.fillStyle = "#3a2d29"; ctx.fillRect(tileX, tileY, TILE_SIZE, TILE_SIZE);
+            ctx.strokeStyle = "#281f1c"; ctx.strokeRect(tileX, tileY, TILE_SIZE, TILE_SIZE);
+        } else if (grid[key].tipo === "shop_lights") {
+            ctx.fillStyle = "#00bcbc"; ctx.fillRect(tileX, tileY, TILE_SIZE, TILE_SIZE);
+        } else if (grid[key].tipo === "deposit_pad") {
+            ctx.fillStyle = "#a8bc00"; ctx.fillRect(tileX, tileY, TILE_SIZE, TILE_SIZE);
+        } else if (grid[key].tipo === "shop_main") {
+            ctx.fillStyle = "#ff4500"; ctx.fillRect(tileX, tileY, TILE_SIZE, TILE_SIZE);
+        } else if (grid[key].tipo === "light_block") {
+            ctx.fillStyle = "#00ffff"; ctx.fillRect(tileX, tileY, TILE_SIZE, TILE_SIZE);
+        } else {
+            ctx.fillStyle = "#0a0914"; ctx.fillRect(tileX, tileY, TILE_SIZE, TILE_SIZE);
+            if (grid[key].gas > 0.1) {
+                ctx.fillStyle = `rgba(0, 255, 68, ${grid[key].gas / 100 * 0.75})`; ctx.fillRect(tileX, tileY, TILE_SIZE, TILE_SIZE);
+            }
+        }
+    }
+
+    // Dibujar Cofres
+    for (let c of cofres) {
+        if (!c.reclamado) {
+            ctx.fillStyle = "#ffd700"; ctx.fillRect(c.x - 8, c.y - 8, 16, 16);
+            ctx.strokeStyle = "#ffffff"; ctx.strokeRect(c.x - 8, c.y - 8, 16, 16);
+        }
+    }
+
+    // Dibujar Enemigos (Drones espías hostiles)
+    for (let e of enemigos) {
+        ctx.fillStyle = "#9400d3"; ctx.beginPath(); ctx.arc(e.x, e.y, 8, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#ff0000"; ctx.fillRect(e.x - 2, e.y - 2, 4, 4); // Ojo central rojo
+    }
+
+    // Dibujar Jugador
+    ctx.save(); ctx.translate(player.x, player.y); ctx.rotate(player.angle);
+    ctx.fillStyle = "#ff4500"; ctx.beginPath(); ctx.arc(0, 0, player.radius, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#ffffff"; ctx.fillRect(5, -2, 4, 4);
+    ctx.restore(); ctx.restore();
+
+    // MÁSCARA RADIAL DE SOMBRAS ORGANIZADA
+    const maskCanvas = document.createElement("canvas");
+    maskCanvas.width = canvas.width; maskCanvas.height = canvas.height;
+    const mCtx = maskCanvas.getContext("2d");
+    mCtx.fillStyle = "#030206"; mCtx.fillRect(0, 0, canvas.width, canvas.height);
+    mCtx.globalCompositeOperation = "destination-out";
+
+    // Aura Bot
+    const sPx = player.x - camera.x; const sPy = player.y - camera.y;
+    let gBot = mCtx.createRadialGradient(sPx, sPy, 5, sPx, sPy, 130);
+    gBot.addColorStop(0, "rgba(0,0,0,1)"); gBot.addColorStop(1, "rgba(0,0,0,0)");
+    mCtx.fillStyle = gBot; mCtx.beginPath(); mCtx.arc(sPx, sPy, 130, 0, Math.PI * 2); mCtx.fill();
+
+    // Iluminación fija de la Base
+    let bX = 30 * TILE_SIZE + TILE_SIZE/2 - camera.x; let bY = 30 * TILE_SIZE + TILE_SIZE/2 - camera.y;
+    let gBase = mCtx.createRadialGradient(bX, bY, 40, bX, bY, 260);
+    gBase.addColorStop(0, "rgba(0,0,0,1)"); gBase.addColorStop(1, "rgba(0,0,0,0)");
+    mCtx.fillStyle = gBase; mCtx.beginPath(); mCtx.arc(bX, bY, 260, 0, Math.PI*2); mCtx.fill();
+
+    // Luces de Linternas Desplegadas
+    for (const key in grid) {
+        if (grid[key].tipo === "light_block") {
+            const [gx, gy] = key.split(",").map(Number);
+            const sX = (gx * TILE_SIZE + TILE_SIZE / 2) - camera.x; const sY = (gy * TILE_SIZE + TILE_SIZE / 2) - camera.y;
+            let gS = mCtx.createRadialGradient(sX, sY, 10, sX, sY, 280);
+            gS.addColorStop(0, "rgba(0, 0, 0, 1)"); gS.addColorStop(0.4, "rgba(0, 0, 0, 0.7)"); gS.addColorStop(1, "rgba(0, 0, 0, 0)");
+            mCtx.fillStyle = gS; mCtx.beginPath(); mCtx.arc(sX, sY, 280, 0, Math.PI * 2); mCtx.fill();
+        }
+    }
+
+    ctx.save(); ctx.globalCompositeOperation = "multiply"; ctx.drawImage(maskCanvas, 0, 0); ctx.restore();
+}
+
+window.addEventListener("resize", () => { canvas.width = window.innerWidth; canvas.height = window.innerHeight; });
+actualizarUI();
+</script>
+</body>
+</html>
