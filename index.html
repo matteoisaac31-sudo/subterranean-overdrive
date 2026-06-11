@@ -2,58 +2,182 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <title>Subterranean Overdrive 🌋</title>
+    <title>Subterranean Overdrive - Hotbar & Collision Fix 🌋</title>
     <style>
-        body { margin: 0; background-color: #020205; overflow: hidden; font-family: monospace; user-select: none; }
+        body { margin: 0; background-color: #020205; overflow: hidden; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; user-select: none; }
         canvas { display: block; }
         
-        /* UI PRINCIPAL */
+        /* PANTALLA DEL MENÚ PRINCIPAL */
+        #main-menu {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle, #0c0b1e 0%, #030208 100%);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 100; transition: opacity 0.5s ease;
+        }
+        #menu-title {
+            font-size: 56px; font-weight: 900; color: #ff4500; text-align: center;
+            letter-spacing: 3px; text-transform: uppercase; margin-bottom: 40px;
+            text-shadow: 0 0 20px rgba(255, 69, 0, 0.6), 0 4px 0 #8b2500;
+            animation: float 3s ease-in-out infinite;
+        }
+        .menu-btn {
+            background: linear-gradient(135deg, #ffd700, #ff8c00);
+            border: 3px solid #ffffff; color: #000000; font-family: monospace;
+            font-size: 22px; font-weight: 900; padding: 12px 60px; margin: 12px;
+            border-radius: 30px; cursor: pointer; min-width: 240px; text-align: center;
+            box-shadow: 0 6px 0 #b87333, 0 10px 20px rgba(0,0,0,0.5);
+            transition: transform 0.1s, box-shadow 0.1s;
+        }
+        .menu-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 0 #b87333, 0 12px 25px rgba(0,0,0,0.6); }
+        .menu-btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #b87333; }
+
+        #game-version {
+            position: absolute; bottom: 20px; left: 20px; color: rgba(255, 255, 255, 0.4);
+            font-family: monospace; font-size: 13px; font-weight: bold; pointer-events: none; z-index: 200;
+        }
+
+        .modal {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: rgba(6, 6, 20, 0.98); border: 2px solid #ffd700; border-radius: 15px;
+            padding: 25px; color: white; display: none; z-index: 130; width: 340px;
+            box-shadow: 0 0 30px rgba(255, 215, 0, 0.3); text-align: center;
+        }
+
+        #game-over-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(18, 2, 2, 0.95); display: flex; flex-direction: column;
+            align-items: center; justify-content: center; z-index: 150; display: none;
+            color: #fff; text-align: center;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        /* UI JUEGO */
         #ui {
             position: absolute; top: 15px; left: 15px; color: #fff;
             background: rgba(4, 4, 12, 0.95); padding: 15px;
             border-radius: 8px; border: 1px solid #ff4500; pointer-events: none;
-            box-shadow: 0 0 15px rgba(255, 69, 0, 0.3); z-index: 10;
+            box-shadow: 0 0 15px rgba(255, 69, 0, 0.3); z-index: 10; display: none;
         }
         .bar { width: 200px; background-color: #1a1a26; border-radius: 4px; overflow: hidden; border: 1px solid #3a3a4f; margin-top: 5px; }
-        #toxin-bar { width: 0%; height: 12px; background: linear-gradient(90deg, #32cd32, #ff0000); transition: width 0.05s linear; }
+        #toxin-bar { width: 0%; height: 12px; background: linear-gradient(90deg, #32cd32, #ff0000); }
         
-        /* MENÚ DE LA TIENDA CENTRAL */
-        #shop-menu {
+        /* TIENDAS MODULARES / INVENTARIO PORTÁTIL */
+        .shop-panel {
             position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-            background: rgba(6, 6, 18, 0.98); border: 2px solid #00ffff; border-radius: 12px;
-            padding: 20px; color: white; display: none; z-index: 20; width: 320px;
-            box-shadow: 0 0 25px rgba(0, 255, 255, 0.4);
+            background: rgba(6, 6, 18, 0.98); border-radius: 12px;
+            padding: 20px; color: white; display: none; z-index: 20; width: 340px;
         }
+        #shop-menu { border: 2px solid #00ffff; box-shadow: 0 0 25px rgba(0, 255, 255, 0.4); }
+        #block-shop-menu { border: 2px solid #00bcbc; box-shadow: 0 0 25px rgba(0, 188, 188, 0.4); }
+        #portable-inv-menu { border: 2px solid #ffd700; box-shadow: 0 0 25px rgba(255, 215, 0, 0.3); }
+        
         .shop-btn {
-            background: #121224; border: 1px solid #00ffff; color: #00ffff; padding: 8px;
+            background: #121224; border: 1px solid #00ffff; color: #00ffff; padding: 10px;
             width: 100%; margin-top: 10px; cursor: pointer; font-family: monospace; font-weight: bold;
-            border-radius: 4px; transition: 0.2s;
+            border-radius: 4px; transition: 0.2s; text-align: left; display: flex; justify-content: space-between;
+            align-items: center;
         }
         .shop-btn:hover { background: #00ffff; color: #000; }
         
-        /* RECUADROS INTERACTIVOS */
         #action-container {
-            position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%);
+            position: absolute; bottom: 110px; left: 50%; transform: translateX(-50%);
             display: flex; flex-direction: column; align-items: center; gap: 10px; z-index: 10;
         }
         #zone-alert {
             background: rgba(0, 0, 0, 0.85); border: 1px solid #ffffff; padding: 10px 20px;
-            color: #fff; border-radius: 20px; font-size: 14px; display: none;
-            box-shadow: 0 0 10px rgba(255,255,255,0.2); text-align: center;
+            color: #fff; border-radius: 20px; font-size: 14px; display: none; text-align: center;
         }
         #interact-btn {
             background: linear-gradient(135deg, #ff4500, #ff8c00); border: 1px solid #fff;
             color: white; padding: 10px 24px; font-family: monospace; font-weight: bold;
             font-size: 14px; border-radius: 8px; cursor: pointer; display: none;
-            box-shadow: 0 0 15px rgba(255, 69, 0, 0.5); transition: 0.1s;
         }
+
+        /* CONTENEDOR GRÁFICO DE LA HOTBAR DE BLOQUES REALES (SIN EMOJIS) 🎛️ */
+        #hotbar-container {
+            position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+            display: flex; gap: 8px; background: rgba(5, 5, 15, 0.9); border: 2px solid #3a3a55;
+            padding: 8px; border-radius: 10px; z-index: 10; display: none;
+        }
+        .hotbar-slot {
+            width: 60px; height: 60px; background: rgba(20, 20, 40, 0.6);
+            border: 2px solid #555577; border-radius: 6px; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; position: relative; color: white; font-family: monospace;
+        }
+        .hotbar-slot.active {
+            border-color: #ffd700; background: rgba(255, 215, 0, 0.15);
+            box-shadow: 0 0 12px rgba(255, 215, 0, 0.4);
+        }
+        .slot-key { position: absolute; top: 2px; left: 4px; font-size: 10px; color: #888; }
+        .slot-count { position: absolute; bottom: 2px; right: 4px; font-size: 11px; font-weight: bold; color: #ffd700; }
+
+        /* REPRODUCCIONES EN MINIATURA CSS DE LOS BLOQUES DEL JUEGO */
+        .block-preview { width: 24px; height: 24px; margin-top: 4px; box-sizing: border-box; position: relative; }
+        
+        .preview-drill { border: 2px dashed #ff4500; background: #475569; border-radius: 50%; animation: spin 4s linear infinite; }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+
+        .preview-light { background: #1e272c; border: 1.5px solid #ffffff; border-radius: 2px; display: flex; align-items: center; justify-content: center; }
+        .preview-light::after { content: ''; width: 6px; height: 6px; background: #00ffff; border-radius: 50%; box-shadow: 0 0 6px #00ffff; }
+
+        .preview-strong { background: #2c1e2d; border: 1.5px solid #ffb3ff; border-radius: 2px; display: flex; align-items: center; justify-content: center; }
+        .preview-strong::after { content: ''; width: 8px; height: 8px; background: #ff00ff; border-radius: 50%; box-shadow: 0 0 8px #ff00ff; }
+
+        .preview-turret { background: #34495e; border: 1.5px solid #7f8c8d; border-radius: 2px; display: flex; align-items: center; justify-content: center; }
+        .preview-turret::after { content: ''; width: 5px; height: 10px; background: #111111; position: absolute; top: 2px; }
+        .preview-turret::before { content: ''; width: 4px; height: 4px; background: #e74c3c; border-radius: 50%; z-index: 2; }
+
+        .preview-empty { border: 1.5px dotted #555577; background: rgba(0,0,0,0.2); }
     </style>
 </head>
 <body>
 
+    <div id="game-version">v1.2.0-FIX</div>
+
+    <div id="main-menu">
+        <div id="menu-title">Subterranean<br><span style="color:#ffd700;">Overdrive</span> 🌋</div>
+        <button class="menu-btn" onclick="iniciarJuego()">PLAY</button>
+        <button class="menu-btn" onclick="mostrarModal('options')">OPTIONS</button>
+        <button class="menu-btn" onclick="mostrarModal('credits')">CREDITS</button>
+    </div>
+
+    <div id="modal-options" class="modal">
+        <div style="font-size: 20px; color: #ffd700; font-weight: bold; margin-bottom: 15px;">CONSOLA OPERATIVA</div>
+        <div style="text-align: left; font-size: 13px; font-family: monospace; line-height: 1.6;">
+            • <span style="color:#ff4500;">W, A, S, D</span> : Mover Operador Bot.<br>
+            • <span style="color:#00ffff;">[1] al [5]</span> : Seleccionar Ranura Hotbar.<br>
+            • <span style="color:#ffd700;">Click Izquierdo</span> : Acción Contextual.<br>
+            &nbsp;&nbsp;- Ranura 1 (Taladro): Mina Rocas.<br>
+            &nbsp;&nbsp;- Ranuras 2-5: Despliega Estructuras.<br>
+            • <span style="color:#00ffff;">Tecla [E]</span> : Acción Contextual Inteligente.<br>
+            &nbsp;&nbsp;- Cerca de Terminales: Abre Tiendas.<br>
+            &nbsp;&nbsp;- En exploración: Abre tu **Mochila Portátil**.<br>
+            • <span style="color:#ffd700;">Espacio</span> : 🛡️ Escudo de Fuerza (Coste: 3 🪙).
+        </div>
+        <button class="shop-btn" style="margin-top: 20px; justify-content: center; color: #ffd700; border-color: #ffd700;" onclick="cerrarModal('options')">CERRAR</button>
+    </div>
+
+    <div id="modal-credits" class="modal">
+        <div style="font-size: 20px; color: #ffd700; font-weight: bold; margin-bottom: 20px;">CRÉDITOS</div>
+        <div style="font-size: 14px; color: #aaa;">Lead Programmer:</div>
+        <div style="font-size: 20px; color: #00ffff; font-family: monospace; font-weight: bold; margin-bottom: 20px;">Tecraft67</div>
+        <div style="font-size: 14px; color: #aaa;">Core Support:</div>
+        <div style="font-size: 18px; color: #ffd700; font-family: monospace; font-weight: bold; margin-bottom: 25px;">Gemini Engine</div>
+        <button class="shop-btn" style="justify-content: center;" onclick="cerrarModal('credits')">VOLVER</button>
+    </div>
+
+    <div id="game-over-screen">
+        <div style="font-size: 64px; font-weight: 900; color: #ff0000;">NÚCLEO DESTRUIDO</div>
+        <div style="font-size: 24px; font-weight: bold; color: #ffd700; margin-top: 30px;">CRÉDITOS ACUMULADOS: <span id="go-monedas">0</span> 🪙</div>
+        <button class="menu-btn" style="margin-top: 40px; background: linear-gradient(135deg, #ff3333, #8b0000); color: white;" onclick="reiniciarEntornoCompleto()">VOLVER AL INICIO</button>
+    </div>
+
     <div id="ui">
-        <div style="color: #ff4500; font-weight: bold; font-size: 16px; letter-spacing: 1px;">SUBTERRANEAN OVERDRIVE ☄️</div>
-        <div style="margin-top: 5px; color: #00ffff;">OPERATOR_BOT: 86g816t4812682</div>
+        <div style="color: #ff4500; font-weight: bold; font-size: 16px;">SUBTERRANEAN OVERDRIVE ☄️</div>
         <div style="margin-top: 10px; color: #ffd700; font-size: 14px; font-weight: bold;">CRÉDITOS: <span id="val-monedas">0</span> 🪙</div>
         <div style="margin-top: 5px; color: #e0e0e0; font-size: 12px;">MATERIALES CARGADOS:</div>
         <div style="font-size: 11px; padding-left: 10px; color: #aaa;">
@@ -61,25 +185,52 @@
             - Cristales Neón: <span id="r-raro">0</span><br>
             - Materia Oscura: <span id="r-epico">0</span>
         </div>
-        <div style="margin-top: 5px; color: #e0e0e0; font-size: 12px;">INVENTARIO TOTAL: <span id="val-mochila">0</span> / <span id="max-mochila">10</span> 🪨</div>
-        <div style="margin-top: 3px; color: #00ffff; font-size: 12px;">LUCES DISP: <span id="val-luces">5</span> / <span id="max-luces">5</span> 💎</div>
+        <div style="margin-top: 5px; color: #e0e0e0; font-size: 12px;">MOCHILA MINERAL: <span id="val-mochila">0</span> / <span id="max-mochila">10</span> 🪨</div>
         <div style="margin-top: 3px; color: #ff6565; font-size: 11px;">RESISTENCIA TRAJE: <span id="val-res">5</span>%</div>
-        <div style="margin-top: 10px; font-size: 11px;">ESTADO CRÍTICO (SANGRE/DAÑO):</div>
+        <div style="margin-top: 10px; font-size: 11px;">ESTADO CRÍTICO DEL TRAJE:</div>
         <div class="bar"><div id="toxin-bar"></div></div>
     </div>
 
-    <div id="shop-menu">
+    <div id="shop-menu" class="shop-panel">
         <div style="text-align: center; color: #00ffff; font-weight: bold; font-size: 16px; border-bottom: 1px solid #00ffff; padding-bottom: 8px;">CONSOLA DE MEJORAS</div>
-        <div style="margin-top: 10px; font-size: 12px; color: #aaa;">Dinero actual: <span id="shop-monedas" style="color:#ffd700;">0</span> 🪙</div>
-        <button class="shop-btn" onclick="comprarMejora('mochila')">🎒 +10 Espacio Mochila (Coste: <span id="costo-mochila">15</span>)</button>
-        <button class="shop-btn" onclick="comprarMejora('luces')">💎 +5 Almacén Luces (Coste: <span id="costo-luces">10</span>)</button>
-        <button class="shop-btn" onclick="comprarMejora('traje')">🛡️ +5% Escudo Anti-Daño (Coste: <span id="costo-traje">20</span>)</button>
-        <button class="shop-btn" style="border-color:#ff4500; color:#ff4500; margin-top:15px;" onclick="cerrarTienda()">[ SALIR ]</button>
+        <div style="margin-top: 10px; font-size: 12px; color: #aaa;">Dinero: <span id="shop-monedas" style="color:#ffd700;">0</span> 🪙</div>
+        <button class="shop-btn" onclick="comprarMejora('mochila')"><span>🎒 +10 Espacio Mochila</span> <span id="costo-mochila">15</span>🪙</button>
+        <button class="shop-btn" onclick="comprarMejora('luces')"><span>📦 +5 Límite Stack Ranura</span> <span id="costo-luces">10</span>🪙</button>
+        <button class="shop-btn" onclick="comprarMejora('traje')"><span>🛡️ +5% Escudo Pasivo</span> <span id="costo-traje">20</span>🪙</button>
+        <button class="shop-btn" style="border-color:#ff4500; color:#ff4500; margin-top:15px; justify-content: center;" onclick="cerrarTiendas()">[ SALIR ]</button>
+    </div>
+
+    <div id="block-shop-menu" class="shop-panel">
+        <div style="text-align: center; color: #00bcbc; font-weight: bold; font-size: 16px; border-bottom: 1px solid #00bcbc; padding-bottom: 8px;">MERCADO DE ESTRUCTURAS</div>
+        <div style="margin-top: 10px; font-size: 12px; color: #aaa;">Dinero: <span id="block-shop-monedas" style="color:#ffd700;">0</span> 🪙</div>
+        <button class="shop-btn" onclick="comprarBloque('light')"><span>💡 Luz Estándar</span> <span>2 🪙</span></button>
+        <button class="shop-btn" onclick="comprarBloque('strong_light')"><span>🔮 Luz Fuerte x2.5</span> <span>8 🪙</span></button>
+        <button class="shop-btn" onclick="comprarBloque('turret')"><span>📡 Torreta Táctica</span> <span>20 🪙</span></button>
+        <button class="shop-btn" style="border-color:#ff4500; color:#ff4500; margin-top:15px; justify-content: center;" onclick="cerrarTiendas()">[ SALIR ]</button>
+    </div>
+
+    <div id="portable-inv-menu" class="shop-panel">
+        <div style="text-align: center; color: #ffd700; font-weight: bold; font-size: 16px; border-bottom: 1px solid #ffd700; padding-bottom: 8px;">MOCHILA DE CONSTRUCCIÓN</div>
+        <div style="margin-top: 15px; font-size: 13px; font-family: monospace; display: flex; flex-direction: column; gap: 10px;">
+            <div style="display:flex; justify-content:space-between; background:#111122; padding:8px; border-radius:4px;"><span>💡 Luces Normales:</span><span id="p-inv-light" style="color:#00ffff; font-weight:bold;">0</span></div>
+            <div style="display:flex; justify-content:space-between; background:#111122; padding:8px; border-radius:4px;"><span>🔮 Luces Fuertes:</span><span id="p-inv-strong" style="color:#ff00ff; font-weight:bold;">0</span></div>
+            <div style="display:flex; justify-content:space-between; background:#111122; padding:8px; border-radius:4px;"><span>📡 Torretas Tácticas:</span><span id="p-inv-turret" style="color:#7f8c8d; font-weight:bold;">0</span></div>
+        </div>
+        <div style="font-size:11px; color:#888; text-align:center; margin-top:12px;">Capacidad por ranura: <span id="p-inv-max">5</span> unidades.</div>
+        <button class="shop-btn" style="border-color:#ffd700; color:#ffd700; margin-top:15px; justify-content: center;" onclick="cerrarTiendas()">[ CERRAR MOCHILA ]</button>
     </div>
 
     <div id="action-container">
         <div id="zone-alert">Entrando en zona...</div>
         <button id="interact-btn" onclick="ejecutarInteraccion()">[ CLICK PARA ACCEDER ]</button>
+    </div>
+
+    <div id="hotbar-container">
+        <div class="hotbar-slot active" id="slot-0"><span class="slot-key">1</span><div class="block-preview preview-drill"></div><span class="slot-count" style="font-size:9px; bottom:1px; right:2px;">TALAD</span></div>
+        <div class="hotbar-slot" id="slot-1"><span class="slot-key">2</span><div class="block-preview preview-light"></div><span class="slot-count" id="count-slot-1">0</span></div>
+        <div class="hotbar-slot" id="slot-2"><span class="slot-key">3</span><div class="block-preview preview-strong"></div><span class="slot-count" id="count-slot-2">0</span></div>
+        <div class="hotbar-slot" id="slot-3"><span class="slot-key">4</span><div class="block-preview preview-turret"></div><span class="slot-count" id="count-slot-3">0</span></div>
+        <div class="hotbar-slot" id="slot-4"><span class="slot-key">5</span><div class="block-preview preview-empty"></div><span class="slot-count" id="count-slot-4">0</span></div>
     </div>
 
     <canvas id="gameCanvas"></canvas>
@@ -90,97 +241,174 @@ const ctx = canvas.getContext("2d");
 canvas.width = window.innerWidth; canvas.height = window.innerHeight;
 
 const TILE_SIZE = 40;
+const RANGE_MINADO = 210; 
+const RANGE_TORRETA = 200; 
+
 let grid = {}; 
 let enemigos = [];
 let cofres = [];
+let particulas = [];
+let laseresTorreta = []; 
+let juegoIniciado = false;
+let gameOver = false;
+let mochilaAbiertaPortatil = false;
 
+// ARQUITECTURA DE JUGADOR E INVENTARIO
 const player = { 
-    x: 1200, y: 1200, radius: 12, speed: 4, toxicidad: 0, angle: 0,
+    x: 1200, y: 1200, radius: 19, speed: 3.5, toxicidad: 0, angle: 0,
     monedas: 0,
     inv: { comun: 0, raro: 0, epico: 0 },
-    maxRocas: 10, luces: 5, maxLuces: 5, resistenciaGas: 0.05
+    maxRocas: 10, 
+    resistenciaGas: 0.05,
+    escudoActivo: false, radioEscudo: 0, maxRadioEscudo: 75,
+    estaMoviendose: false,
+    
+    activeSlot: 0,
+    maxStackSlot: 5, 
+    inventario: [
+        { tipo: "drill", count: 1, label: "Taladro" },
+        { tipo: "light", count: 3, label: "Luz" },
+        { tipo: "strong_light", count: 0, label: "LuzFuerte" },
+        { tipo: "turret", count: 0, label: "Torreta" },
+        { tipo: "empty", count: 0, label: "Vacío" }
+    ]
 };
 
-const costos = { mochila: 15, luces: 10, traje: 20 };
-const camera = { x: 0, y: 0 };
+const costos = { mochila: 15, lights: 10, traje: 20 };
+const camera = { x: 1200, y: 1200 };
 const keys = {};
 let tiendaActual = null;
 
+function iniciarJuego() {
+    document.getElementById("main-menu").style.opacity = "0";
+    setTimeout(() => {
+        document.getElementById("main-menu").style.display = "none";
+        document.getElementById("ui").style.display = "block";
+        document.getElementById("hotbar-container").style.display = "flex";
+        juegoIniciado = true;
+        gameOver = false;
+        actualizarHotbarUI();
+    }, 500);
+}
+
+function mostrarModal(id) { document.getElementById(`modal-${id}`).style.display = "block"; }
+function cerrarModal(id) { document.getElementById(`modal-${id}`).style.display = "none"; }
+
 window.addEventListener("keydown", e => {
+    if(!juegoIniciado || gameOver) return;
     keys[e.key.toLowerCase()] = true;
-    if ((e.key.toLowerCase() === 'e' || e.key === 'Enter') && document.getElementById("interact-btn").style.display === "block") {
-        ejecutarInteraccion();
+    
+    if (e.key === " " || e.code === "Space") {
+        e.preventDefault();
+        if (!player.escudoActivo) {
+            if (player.monedas >= 3) {
+                player.monedas -= 3;
+                player.escudoActivo = true;
+                player.radioEscudo = player.radius;
+                actualizarUI();
+            } else {
+                mostrarNotificacionTemporal("¡⚠️ Fondos deficientes para Escudo! Cuesta 3 🪙");
+            }
+        }
+    }
+
+    if (["1", "2", "3", "4", "5"].includes(e.key)) {
+        let index = parseInt(e.key) - 1;
+        cambiarRanuraActiva(index);
+    }
+
+    // CONTROL INTELIGENTE DE LA TECLA 'E' SOLICITADA POR EL USUARIO 🎒🏪
+    if (e.key.toLowerCase() === 'e' || e.key === 'Enter') {
+        if (tiendaActual !== null) {
+            ejecutarInteraccion(); // Cerca de terminales: Abre la tienda correspondiente
+        } else {
+            // Fuera de terminales: Abre/Cierra tu Inventario Portátil sin bugs alternos
+            if (mochilaAbiertaPortatil) {
+                cerrarTiendas();
+            } else {
+                abrirMochilaPortatil();
+            }
+        }
     }
 });
-window.addEventListener("keyup", e => keys[e.key.toLowerCase()] = false);
+
+function cambiarRanuraActiva(index) {
+    document.getElementById(`slot-${player.activeSlot}`).classList.remove("active");
+    player.activeSlot = index;
+    document.getElementById(`slot-${player.activeSlot}`).classList.add("active");
+}
+
+window.addEventListener("keyup", e => { if(juegoIniciado) keys[e.key.toLowerCase()] = false; });
 window.addEventListener("contextmenu", e => e.preventDefault());
 
 const MAP_TILES = 60; 
 
-// GENERACIÓN INTEGRAL DEL MAPA CON TÚNELES PRE-HECHOS, COFRES Y ENEMIGOS
-for (let x = 0; x < MAP_TILES; x++) {
-    for (let y = 0; y < MAP_TILES; y++) {
-        const key = `${x},${y}`;
-        
-        // Hub Central Base
-        if (x >= 26 && x <= 28 && y === 25) { grid[key] = { tipo: "shop_lights", gas: 0 }; }
-        else if (x >= 32 && x <= 34 && y === 25) { grid[key] = { tipo: "deposit_pad", gas: 0 }; }
-        else if ((x === 29 || x === 30 || x === 31) && y === 25) { grid[key] = { tipo: "shop_main", gas: 0 }; }
-        
-        // Perímetro base interna habitable
-        else if (Math.abs(x - 30) <= 4 && Math.abs(y - 30) <= 4) {
-            grid[key] = { tipo: "empty", gas: 0 };
-        }
-        // Minas exteriores
-        else {
-            let enZonaSeguridad = Math.abs(x - 30) <= 9 && Math.abs(y - 30) <= 9;
-            
-            // GENERADOR DE TÚNELES PRE-HECHOS MATEMÁTICOS (Uso de ondas sinusoidales para esculpir pasillos libres)
-            let esTunelPrehecho = (Math.sin(x * 0.4) * Math.cos(y * 0.4) > 0.25) && !enZonaSeguridad;
-            
-            if (esTunelPrehecho) {
-                grid[key] = { tipo: "empty", gas: 0 };
+function crearMapa() {
+    grid = {}; enemigos = []; cofres = []; particulas = []; laseresTorreta = [];
+    for (let x = 0; x < MAP_TILES; x++) {
+        for (let y = 0; y < MAP_TILES; y++) {
+            const key = `${x},${y}`;
+            if (x >= 26 && x <= 28 && y === 25) { grid[key] = { tipo: "shop_lights", gas: 0 }; }
+            else if (x >= 32 && x <= 34 && y === 25) { grid[key] = { tipo: "deposit_pad", gas: 0 }; }
+            else if ((x === 29 || x === 30 || x === 31) && y === 25) { grid[key] = { tipo: "shop_main", gas: 0 }; }
+            else if (Math.abs(x - 30) <= 4 && Math.abs(y - 30) <= 4) { grid[key] = { tipo: "empty", gas: 0 }; }
+            else {
+                let enZonaSeguridad = Math.abs(x - 30) <= 9 && Math.abs(y - 30) <= 9;
+                let esTunelPrehecho = (Math.sin(x * 0.4) * Math.cos(y * 0.4) > 0.25) && !enZonaSeguridad;
                 
-                // Spawn controlado de Cofres en túneles (0.8% de probabilidad por celda vacía)
-                if (Math.random() < 0.008) {
-                    cofres.push({ x: x * TILE_SIZE + 20, y: y * TILE_SIZE + 20, reclamado: false });
+                if (esTunelPrehecho) {
+                    grid[key] = { tipo: "empty", gas: 0 };
+                    if (Math.random() < 0.008) cofres.push({ x: x * TILE_SIZE + 20, y: y * TILE_SIZE + 20, reclamado: false });
+                    else if (Math.random() < 0.015) {
+                        enemigos.push({
+                            x: x * TILE_SIZE + 20, y: y * TILE_SIZE + 20,
+                            startX: x * TILE_SIZE + 20, startY: y * TILE_SIZE + 20,
+                            speed: 1.6, angle: Math.random() * Math.PI * 2, alerta: false, tiempoAturdido: 0, vida: 100
+                        });
+                    }
+                } else {
+                    let esGas = !enZonaSeguridad && (Math.random() < 0.12);
+                    grid[key] = { tipo: "rock", gas: 0, esBolsaGas: esGas };
                 }
-                // Spawn de Enemigos (Drones corruptos) en túneles alejados (1.5% prob)
-                else if (Math.random() < 0.015) {
-                    enemigos.push({
-                        x: x * TILE_SIZE + 20, y: y * TILE_SIZE + 20,
-                        startX: x * TILE_SIZE + 20, startY: y * TILE_SIZE + 20,
-                        speed: 1.8, angle: Math.random() * Math.PI * 2
-                    });
-                }
-            } else {
-                let esGas = !enZonaSeguridad && (Math.random() < 0.12);
-                grid[key] = { tipo: "rock", gas: 0, esBolsaGas: esGas };
             }
         }
     }
 }
+crearMapa();
 
-// NUEVO VACIADO AUTOMÁTICO DE RITMO RÁPIDO: Cada 5 segundos procesa 10 rocas variadas
+function emitirPartculasAvanzadas(x, y, color, cantidad = 10, tipo = "debris") {
+    for (let i = 0; i < cantidad; i++) {
+        let angulo = Math.random() * Math.PI * 2;
+        let velocidad = tipo === "shockwave" ? (Math.random() * 4 + 4) : (Math.random() * 3 + 1);
+        particulas.push({
+            x: x, y: y,
+            vx: Math.cos(angulo) * velocidad,
+            vy: Math.sin(angulo) * velocidad,
+            radius: tipo === "shockwave" ? Math.random() * 1.5 + 1 : Math.random() * 4 + 1.5,
+            alpha: 1, color: color,
+            vida: tipo === "shockwave" ? 0.25 : Math.random() * 0.5 + 0.3,
+            tipo: tipo
+        });
+    }
+}
+
+// Descarga automática en la base
 setInterval(() => {
+    if (!juegoIniciado || gameOver) return;
     let pGridX = Math.floor(player.x / TILE_SIZE);
     let pGridY = Math.floor(player.y / TILE_SIZE);
     
     if (pGridX >= 32 && pGridX <= 35 && pGridY >= 24 && pGridY <= 27) {
         let totalCargado = player.inv.comun + player.inv.raro + player.inv.epico;
         if (totalCargado > 0) {
-            let procesadas = 0;
-            let ganancias = 0;
-            
-            // Procesar hasta un máximo de 10 unidades de lo que tenga encima
+            let procesadas = 0, ganancias = 0;
             for (let i = 0; i < 10; i++) {
-                if (player.inv.epico > 0) { player.inv.epico--; ganancias += 15; Richmond=true; }
+                if (player.inv.epico > 0) { player.inv.epico--; ganancias += 15; }
                 else if (player.inv.raro > 0) { player.inv.raro--; ganancias += 5; }
                 else if (player.inv.comun > 0) { player.inv.comun--; ganancias += 2; }
                 else { break; }
                 procesadas++;
             }
-            
             player.monedas += ganancias;
             actualizarUI();
             mostrarNotificacionTemporal("📦 VACIADO: ¡Procesados " + procesadas + " recursos! Ganas +" + ganancias + " 🪙");
@@ -189,47 +417,125 @@ setInterval(() => {
 }, 5000);
 
 let mousePressed = false, mouseButton = -1, mouseX = 0, mouseY = 0;
-window.addEventListener("mousedown", e => { mousePressed = true; mouseButton = e.button; });
+window.addEventListener("mousedown", e => { if(juegoIniciado && !gameOver) { mousePressed = true; mouseButton = e.button; } });
 window.addEventListener("mouseup", () => { mousePressed = false; });
 window.addEventListener("mousemove", e => { 
     mouseX = e.clientX; mouseY = e.clientY; 
-    player.angle = Math.atan2((mouseY + camera.y) - player.y, (mouseX + camera.x) - player.x);
+    if(juegoIniciado && !gameOver) player.angle = Math.atan2((mouseY + camera.y) - player.y, (mouseX + camera.x) - player.x);
 });
 
+// PROCESADO DE ACCIONES CON VALIDACIÓN ANTI-COLLISION DE JUGADOR 🛠️🛑
 function procesar_clicks() {
-    if (!mousePressed) return;
+    if (!mousePressed || !juegoIniciado || gameOver) return;
     const gx = Math.floor((mouseX + camera.x) / TILE_SIZE);
     const gy = Math.floor((mouseY + camera.y) / TILE_SIZE);
     const key = `${gx},${gy}`;
 
-    if (grid[key]) {
-        if (mouseButton === 0 && grid[key].tipo === "rock") { 
-            let totalCargado = player.inv.comun + player.inv.raro + player.inv.epico;
-            if (totalCargado < player.maxRocas) {
-                if (grid[key].esBolsaGas) grid[key].gas = 100; 
-                grid[key].tipo = "empty";
-                
-                // CÁLCULO DE RECURSOS DIFERENTES AL MINAR
-                let azar = Math.random();
-                if (azar < 0.07) { player.inv.epico++; mostrarNotificacionTemporal("¡EXTRACCIÓN CRÍTICA: Encontraste Materia Oscura! 🟣"); }
-                else if (azar < 0.25) { player.inv.raro++; mostrarNotificacionTemporal("¡Recuperaste Cristal de Neón! 💎"); }
-                else { player.inv.comun++; }
-                
-                actualizarUI();
-            } else {
-                mostrarNotificacionTemporal("¡Mochila COLAPSADA! Ve al depósito amarillo 🪨");
-            }
-            mousePressed = false; 
-        } 
-        else if (mouseButton === 2 && grid[key].tipo === "empty") { 
-            if (player.luces > 0) {
-                grid[key].tipo = "light_block"; player.luces--; actualizarUI();
-            } else {
-                mostrarNotificacionTemporal("Sin linternas en cinturón. Compra en zona cian 💎");
-            }
+    if (!grid[key]) return;
+
+    let blockCenterX = gx * TILE_SIZE + TILE_SIZE / 2;
+    let blockCenterY = gy * TILE_SIZE + TILE_SIZE / 2;
+    let distanciaAlBloque = Math.hypot(player.x - blockCenterX, player.y - blockCenterY);
+
+    if (mouseButton === 0) { 
+        if (distanciaAlBloque > RANGE_MINADO) {
+            mostrarNotificacionTemporal("¡❌ Demasiado lejos!");
             mousePressed = false;
+            return;
+        }
+
+        let ranuraActiva = player.inventario[player.activeSlot];
+
+        // MODO TALADRO (Ranura 1)
+        if (ranuraActiva.tipo === "drill") {
+            if (grid[key].tipo === "rock") {
+                let totalCargado = player.inv.comun + player.inv.raro + player.inv.epico;
+                if (totalCargado < player.maxRocas) {
+                    if (grid[key].esBolsaGas) grid[key].gas = 100; 
+                    grid[key].tipo = "empty";
+                    
+                    emitirPartculasAvanzadas(blockCenterX, blockCenterY, "#5c4033", 12, "debris");
+                    emitirPartculasAvanzadas(blockCenterX, blockCenterY, "rgba(255,255,255,0.7)", 15, "shockwave");
+                    
+                    let azar = Math.random();
+                    if (azar < 0.07) { 
+                        player.inv.epico++; 
+                        emitirPartculasAvanzadas(blockCenterX, blockCenterY, "#9400d3", 20, "debris");
+                        mostrarNotificacionTemporal("¡EXTRACCIÓN CRÍTICA: Materia Oscura! 🟣"); 
+                    } else if (azar < 0.25) { 
+                        player.inv.raro++; 
+                        emitirPartculasAvanzadas(blockCenterX, blockCenterY, "#00ffff", 16, "debris");
+                        mostrarNotificacionTemporal("¡Recuperaste Cristal de Neón! 💎"); 
+                    } else { 
+                        player.inv.comun++; 
+                    }
+                    actualizarUI();
+                } else { mostrarNotificacionTemporal("¡Mochila llena de minerales! 🪨"); }
+                mousePressed = false;
+            }
+        } 
+        // MODO DESPLIEGUE DE BLOQUES (Con corrección matemática de Bug de Auto-Atrapado) 🛑🧱
+        else if (ranuraActiva.tipo !== "empty" && ranuraActiva.count > 0) {
+            if (grid[key].tipo === "empty") {
+                
+                // DETECCIÓN REESCRITA: Chequea si las esquinas o el centro del bloque tocan al jugador
+                let tileMinX = gx * TILE_SIZE;
+                let tileMaxX = tileMinX + TILE_SIZE;
+                let tileMinY = gy * TILE_SIZE;
+                let tileMaxY = tileMinY + TILE_SIZE;
+
+                // Encuentra el punto más cercano del bloque con respecto al centro circular del operador bot
+                let closestX = Math.max(tileMinX, Math.min(player.x, tileMaxX));
+                let closestY = Math.max(tileMinY, Math.min(player.y, tileMaxY));
+                let distAlJugador = Math.hypot(player.x - closestX, player.y - closestY);
+
+                if (distAlJugador < player.radius + 2) {
+                    mostrarNotificacionTemporal("¡❌ No puedes colocar estructuras sobre ti mismo!");
+                    mousePressed = false;
+                    return;
+                }
+
+                if (ranuraActiva.tipo === "light") {
+                    grid[key].tipo = "light_block";
+                    emitirPartculasAvanzadas(blockCenterX, blockCenterY, "#00ffff", 10, "debris");
+                } 
+                else if (ranuraActiva.tipo === "strong_light") {
+                    grid[key].tipo = "strong_light_block";
+                    emitirPartculasAvanzadas(blockCenterX, blockCenterY, "#ff00ff", 12, "debris");
+                } 
+                else if (ranuraActiva.tipo === "turret") {
+                    grid[key].tipo = "turret_block";
+                    grid[key].cooldownTiro = 0;
+                    grid[key].rotacionTurret = 0;
+                    emitirPartculasAvanzadas(blockCenterX, blockCenterY, "#7f8c8d", 15, "debris");
+                }
+
+                ranuraActiva.count--;
+                actualizarHotbarUI();
+                mousePressed = false;
+            }
         }
     }
+}
+
+function actualizarHotbarUI() {
+    for (let i = 1; i <= 4; i++) {
+        let slot = player.inventario[i];
+        let counterText = document.getElementById(`count-slot-${i}`);
+        if(counterText) {
+            counterText.innerText = slot.count;
+            counterText.style.color = slot.count > 0 ? "#ffd700" : "#ff5555";
+        }
+    }
+}
+
+function abrirMochilaPortatil() {
+    mochilaAbiertaPortatil = true;
+    document.getElementById("p-inv-light").innerText = player.inventario[1].count;
+    document.getElementById("p-inv-strong").innerText = player.inventario[2].count;
+    document.getElementById("p-inv-turret").innerText = player.inventario[3].count;
+    document.getElementById("p-inv-max").innerText = player.maxStackSlot;
+    document.getElementById("portable-inv-menu").style.display = "block";
 }
 
 function actualizarUI() {
@@ -240,16 +546,68 @@ function actualizarUI() {
     document.getElementById("r-epico").innerText = player.inv.epico;
     document.getElementById("val-mochila").innerText = totalCargado;
     document.getElementById("max-mochila").innerText = player.maxRocas;
-    document.getElementById("val-luces").innerText = player.luces;
-    document.getElementById("max-luces").innerText = player.maxLuces;
     document.getElementById("val-res").innerText = Math.round(player.resistenciaGas * 100);
     document.getElementById("shop-monedas").innerText = player.monedas;
+    document.getElementById("block-shop-monedas").innerText = player.monedas;
+}
+
+function comprarBloque(tipo) {
+    let slotDestino = player.inventario.find(s => s.tipo === tipo);
+    if (!slotDestino) return;
+
+    let coste = tipo === "light" ? 2 : tipo === "strong_light" ? 8 : 20;
+
+    if (player.monedas >= coste) {
+        if (slotDestino.count < player.maxStackSlot) {
+            player.monedas -= coste;
+            slotDestino.count++;
+            actualizarUI();
+            actualizarHotbarUI();
+            mostrarNotificacionTemporal(`🛍️ Comprado: 1x ${slotDestino.label}`);
+        } else {
+            mostrarNotificacionTemporal(`❌ Límite excedido: Máximo ${player.maxStackSlot} por ranura.`);
+        }
+    } else {
+        mostrarNotificacionTemporal("⚠️ Fondos insuficientes para adquirir esta estructura.");
+    }
+}
+
+function DispararGameOver() {
+    gameOver = true; juegoIniciado = false; mousePressed = false;
+    document.getElementById("ui").style.display = "none";
+    document.getElementById("hotbar-container").style.display = "none";
+    cerrarTiendas();
+    document.getElementById("game-over-screen").style.display = "flex";
+    document.getElementById("go-monedas").innerText = player.monedas;
+}
+
+function reiniciarEntornoCompleto() {
+    player.x = 1200; player.y = 1200; player.toxicidad = 0;
+    player.monedas = 0; player.inv.comun = 0; player.inv.raro = 0; player.inv.epico = 0;
+    player.maxRocas = 10; player.resistenciaGas = 0.05; player.maxStackSlot = 5;
+    cambiarRanuraActiva(0);
+    
+    player.inventario[1].count = 3; 
+    player.inventario[2].count = 0;
+    player.inventario[3].count = 0;
+    
+    costos.mochila = 15; costos.lights = 10; costos.traje = 20;
+    
+    document.getElementById("costo-mochila").innerText = costos.mochila;
+    document.getElementById("costo-luces").innerText = costos.lights;
+    document.getElementById("costo-traje").innerText = costos.traje;
+    
+    crearMapa();
+    actualizarUI();
+    document.getElementById("game-over-screen").style.display = "none";
+    document.getElementById("main-menu").style.display = "flex";
+    document.getElementById("main-menu").style.opacity = "1";
 }
 
 function mostrarNotificacionTemporal(texto) {
     let box = document.getElementById("zone-alert");
     box.innerText = texto; box.style.display = "block";
-    setTimeout(() => { if(tiendaActual === null) box.style.display = "none"; }, 3000);
+    setTimeout(() => { if(tiendaActual === null && !mochilaAbiertaPortatil) box.style.display = "none"; }, 3000);
 }
 
 let lastTime = performance.now();
@@ -260,140 +618,213 @@ function func_game_loop(currentTime) {
     lastTime = currentTime;
     if (delta > 0.05) delta = 0.05; 
 
-    procesar_clicks();
-    actualizar_logica(delta);
+    if (juegoIniciado && !gameOver) {
+        procesar_clicks();
+        actualizar_logica(delta);
+    }
     renderizar_graficos();
-
     requestAnimationFrame(func_game_loop);
 }
 
 function actualizar_logica(delta) {
     let targetX = player.x; let targetY = player.y;
+    player.estaMoviendose = false;
 
-    if (keys["w"]) targetY -= player.speed;
-    if (keys["s"]) targetY += player.speed;
-    if (keys["a"]) targetX -= player.speed;
-    if (keys["d"]) targetX += player.speed;
+    if (keys["w"]) { targetY -= player.speed; player.estaMoviendose = true; }
+    if (keys["s"]) { targetY += player.speed; player.estaMoviendose = true; }
+    if (keys["a"]) { targetX -= player.speed; player.estaMoviendose = true; }
+    if (keys["d"]) { targetX += player.speed; player.estaMoviendose = true; }
 
     if (!chequear_colision(targetX, player.y)) player.x = targetX;
     if (!chequear_colision(player.x, targetY)) player.y = targetY;
 
-    camera.x = player.x - canvas.width / 2;
-    camera.y = player.y - canvas.height / 2;
+    if(player.estaMoviendose && Math.random() < 0.35) {
+        let opAngle = player.angle + Math.PI;
+        let propX = player.x + Math.cos(opAngle) * player.radius;
+        let propY = player.y + Math.sin(opAngle) * player.radius;
+        particulas.push({
+            x: propX, y: propY,
+            vx: Math.cos(opAngle + (Math.random()-0.5)) * 2,
+            vy: Math.sin(opAngle + (Math.random()-0.5)) * 2,
+            radius: Math.random() * 2 + 1, alpha: 0.9, color: "#ff8c00",
+            vida: 0.15, tipo: "plasma"
+        });
+    }
 
-    simular_gas_volumetrico(delta);
+    let camTargetX = player.x - canvas.width / 2;
+    let camTargetY = player.y - canvas.height / 2;
+    camera.x += (camTargetX - camera.x) * 0.08;
+    camera.y += (camTargetY - camera.y) * 0.08;
 
-    // LOGICA DE COFRES (Interactuar al pasar por encima)
-    for (let c of cofres) {
-        if (!c.reclamado) {
-            let dist = Math.hypot(player.x - c.x, player.y - c.y);
-            if (dist < player.radius + 15) {
-                c.reclamado = true;
-                let botin = Math.floor(Math.random() * 21) + 15; // 15 a 35 monedas gratis
-                player.monedas += botin;
-                actualizarUI();
-                mostrarNotificacionTemporal("🏴‍☠️ ¡SQUEEZE! Abriste un cofre abandonado: +" + botin + " monedas!");
+    if (player.escudoActivo) {
+        player.radioEscudo += 220 * delta;
+        if (player.radioEscudo >= player.maxRadioEscudo) player.escudoActivo = false;
+    }
+
+    // ATAQUE DE TORRETAS
+    for (const key in grid) {
+        if (grid[key].tipo === "turret_block") {
+            const [gx, gy] = key.split(",").map(Number);
+            let tX = gx * TILE_SIZE + TILE_SIZE / 2;
+            let tY = gy * TILE_SIZE + TILE_SIZE / 2;
+            
+            if (grid[key].cooldownTiro > 0) grid[key].cooldownTiro -= delta;
+
+            let objetivoCercano = null;
+            let distMinima = RANGE_TORRETA;
+
+            for (let e of enemigos) {
+                if (e.vida <= 0) continue;
+                let d = Math.hypot(e.x - tX, e.y - tY);
+                if (d < distMinima) { distMinima = d; objetivoCercano = e; }
+            }
+
+            if (objetivoCercano) {
+                grid[key].rotacionTurret = Math.atan2(objetivoCercano.y - tY, objetivoCercano.x - tX);
+
+                if (grid[key].cooldownTiro <= 0) {
+                    grid[key].cooldownTiro = 0.4; 
+                    laseresTorreta.push({
+                        x: tX, y: tY, targetX: objetivoCercano.x, targetY: objetivoCercano.y,
+                        vx: Math.cos(grid[key].rotacionTurret) * 450, vy: Math.sin(grid[key].rotacionTurret) * 450,
+                        vidaUtil: 0.5 
+                    });
+                    
+                    objetivoCercano.vida -= 20;
+                    if (objetivoCercano.vida <= 0) {
+                        emitirPartculasAvanzadas(objetivoCercano.x, objetivoCercano.y, "#ff0055", 15, "debris");
+                        player.monedas += 4; 
+                        actualizarUI();
+                    }
+                }
             }
         }
     }
 
-    // LOGICA IA ENEMIGOS (Persecución por rango de visión)
-    for (let e of enemigos) {
-        let distanciaAlPlayer = Math.hypot(player.x - e.x, player.y - e.y);
+    for (let i = laseresTorreta.length - 1; i >= 0; i--) {
+        let l = laseresTorreta[i]; l.x += l.vx * delta; l.y += l.vy * delta; l.vidaUtil -= delta;
+        if (l.vidaUtil <= 0) laseresTorreta.splice(i, 1);
+    }
+
+    for (let i = particulas.length - 1; i >= 0; i--) {
+        let p = particulas[i]; p.x += p.vx; p.y += p.vy;
+        if(p.tipo === "debris") { p.vy += 4 * delta; p.vx *= 0.98; }
+        p.alpha -= delta / p.vida;
+        if (p.alpha <= 0) particulas.splice(i, 1);
+    }
+
+    simular_gas_volumetrico(delta);
+
+    for (let c of cofres) {
+        if (!c.reclamado && Math.hypot(player.x - c.x, player.y - c.y) < player.radius + 15) {
+            c.reclamado = true;
+            let botin = Math.floor(Math.random() * 21) + 15;
+            player.monedas += botin; actualizarUI();
+            emitirPartculasAvanzadas(c.x, c.y, "#ffd700", 25, "debris");
+            mostrarNotificacionTemporal("🏴‍☠️ ¡Alijo descubierto! +" + botin + " 🪙");
+        }
+    }
+
+    for (let i = enemigos.length - 1; i >= 0; i--) {
+        let e = enemigos[i];
+        if (e.vida <= 0) { enemigos.splice(i, 1); continue; }
+        if (e.tiempoAturdido > 0) { e.tiempoAturdido -= delta; continue; }
+
+        let dist = Math.hypot(player.x - e.x, player.y - e.y);
         
-        if (distanciaAlPlayer < 200) { // Te detectan a 5 casillas de distancia
-            let anguloAlPlayer = Math.atan2(player.y - e.y, player.x - e.x);
-            e.x += Math.cos(anguloAlPlayer) * e.speed;
-            e.y += Math.sin(anguloAlPlayer) * e.speed;
-            
-            // Colisión con jugador (Hace daño incrementando la toxicidad del traje)
-            if (distanciaAlPlayer < player.radius + 10) {
-                let danioMecanico = 22 * (1 - player.resistenciaGas);
-                player.toxicidad = Math.min(100, player.toxicidad + danioMecanico * delta);
+        if (player.escudoActivo && dist < player.radioEscudo + 10) {
+            let angPush = Math.atan2(e.y - player.y, e.x - player.x);
+            e.x += Math.cos(angPush) * 45; e.y += Math.sin(angPush) * 45; e.tiempoAturdido = 1.2; 
+            continue;
+        }
+
+        if (dist < 200) {
+            e.alerta = true;
+            let ang = Math.atan2(player.y - e.y, player.x - e.x);
+            e.x += Math.cos(ang) * e.speed; e.y += Math.sin(ang) * e.speed;
+            if (dist < player.radius + 10) {
+                player.toxicidad = Math.min(100, player.toxicidad + (26 * (1 - player.resistenciaGas)) * delta);
             }
         } else {
-            // Patrulla básica alrededor de su zona natal
-            e.x += Math.cos(e.angle) * (e.speed * 0.4);
-            e.y += Math.sin(e.angle) * (e.speed * 0.4);
+            e.alerta = false;
+            e.x += Math.cos(e.angle) * (e.speed * 0.4); e.y += Math.sin(e.angle) * (e.speed * 0.4);
             if (Math.random() < 0.02) e.angle = Math.random() * Math.PI * 2;
         }
     }
 
-    // CONTROL DE ZONAS TIENDAS
-    let pGridX = Math.floor(player.x / TILE_SIZE);
-    let pGridY = Math.floor(player.y / TILE_SIZE);
-    let alertBox = document.getElementById("zone-alert");
-    let actionBtn = document.getElementById("interact-btn");
+    let pGridX = Math.floor(player.x / TILE_SIZE); let pGridY = Math.floor(player.y / TILE_SIZE);
+    let alertBox = document.getElementById("zone-alert"); let actionBtn = document.getElementById("interact-btn");
 
     if (pGridX >= 25 && pGridX <= 28 && pGridY >= 24 && pGridY <= 27) {
-        tiendaActual = "lights"; alertBox.style.display = "block";
-        alertBox.innerHTML = "💎 Terminal de Suministro de Células de Luz";
-        actionBtn.style.display = "block"; actionBtn.innerText = "COMPRAR 10 LUCES (Coste: 6 🪙)";
+        tiendaActual = "blocks_shop"; alertBox.style.display = "block"; alertBox.innerHTML = "🏪 Mercado unificado de Estructuras";
+        actionBtn.style.display = "block"; actionBtn.innerText = "PRESIONA [E] PARA ENTRAR AL CATÁLOGO";
     } else if (pGridX >= 29 && pGridX <= 31 && pGridY >= 24 && pGridY <= 27) {
-        tiendaActual = "main_console"; alertBox.style.display = "block";
-        alertBox.innerHTML = "⚡ Consola de Ingeniería Central Enlazada";
-        actionBtn.style.display = "block"; actionBtn.innerText = "ABRIR MENÚ DE MEJORAS";
+        tiendaActual = "main_console"; alertBox.style.display = "block"; alertBox.innerHTML = "⚡ Consola de Ingeniería";
+        actionBtn.style.display = "block"; actionBtn.innerText = "PRESIONA [E] PARA VER MEJORAS";
     } else if (pGridX >= 32 && pGridX <= 35 && pGridY >= 24 && pGridY <= 27) {
-        tiendaActual = "deposit"; alertBox.style.display = "block";
-        alertBox.innerHTML = "📦 Zona de Descarga Activa (Extracción cada 5s)";
+        tiendaActual = "deposit"; alertBox.style.display = "block"; alertBox.innerHTML = "📦 Zona de Descarga (Procesando...)";
         actionBtn.style.display = "none";
     } else {
-        tiendaActual = null; alertBox.style.display = "none"; actionBtn.style.display = "none";
-        document.getElementById("shop-menu").style.display = "none";
+        tiendaActual = null; 
+        if(!mochilaAbiertaPortatil) {
+            alertBox.style.display = "none"; 
+        }
+        actionBtn.style.display = "none";
     }
 
-    // Daño ambiental pasivo por gas verde
     const pKey = `${pGridX},${pGridY}`;
     if (grid[pKey] && grid[pKey].gas > 2) {
-        let danioFiltrado = (grid[pKey].gas * 0.5) * (1 - player.resistenciaGas);
-        player.toxicidad = Math.min(100, player.toxicidad + danioFiltrado * delta);
-    } else {
-        player.toxicidad = Math.max(0, player.toxicidad - 10 * delta);
-    }
+        player.toxicidad = Math.min(100, player.toxicidad + ((grid[pKey].gas * 0.5) * (1 - player.resistenciaGas)) * delta);
+    } else { player.toxicidad = Math.max(0, player.toxicidad - 8 * delta); }
+    
     document.getElementById("toxin-bar").style.width = `${player.toxicidad}%`;
+    if (player.toxicidad >= 100) { DispararGameOver(); }
 }
 
 function ejecutarInteraccion() {
-    if (tiendaActual === "lights") {
-        if (player.monedas >= 6) {
-            let totalCargado = player.inv.comun + player.inv.raro + player.inv.epico;
-            if (player.luces < player.maxLuces) {
-                player.monedas -= 6; player.luces = Math.min(player.maxLuces, player.luces + 10);
-                actualizarUI(); mostrarNotificacionTemporal("¡+10 Linternas estáticas añadidas! 💡");
-            } else { mostrarNotificacionTemporal("¡Cinturón de luces al máximo!"); }
-        } else { mostrarNotificacionTemporal("Créditos insuficientes (6 🪙)"); }
+    cerrarTiendas();
+    if (tiendaActual === "blocks_shop") {
+        document.getElementById("block-shop-menu").style.display = "block";
     } else if (tiendaActual === "main_console") {
         document.getElementById("shop-menu").style.display = "block";
-        document.getElementById("shop-monedas").innerText = player.monedas;
     }
 }
 
 function comprarMejora(tipo) {
     if (tipo === 'mochila' && player.monedas >= costos.mochila) {
         player.monedas -= costos.mochila; player.maxRocas += 10;
-        costos.mochila = Math.round(costos.mochila * 1.6);
-        document.getElementById("costo-mochila").innerText = costos.mochila;
-    } else if (tipo === 'luces' && player.monedas >= costos.luces) {
-        player.monedas -= costos.luces; player.maxLuces += 5;
-        costos.luces = Math.round(costos.luces * 1.5);
-        document.getElementById("costo-luces").innerText = costos.luces;
+        costos.mochila = Math.round(costos.mochila * 1.6); document.getElementById("costo-mochila").innerText = costos.mochila;
+    } else if (tipo === 'luces' && player.monedas >= costos.lights) { 
+        player.monedas -= costos.lights; player.maxStackSlot += 5;
+        costos.lights = Math.round(costos.lights * 1.5); document.getElementById("costo-luces").innerText = costos.lights;
     } else if (tipo === 'traje' && player.monedas >= costos.traje) {
         if (player.resistenciaGas < 0.50) {
             player.monedas -= costos.traje; player.resistenciaGas = Math.min(0.50, player.resistenciaGas + 0.05);
-            costos.traje = Math.round(costos.traje * 1.8);
-            document.getElementById("costo-traje").innerText = costos.traje;
-        } else { mostrarNotificacionTemporal("¡Escudos reforzados al límite!"); }
+            costos.traje = Math.round(costos.traje * 1.8); document.getElementById("costo-traje").innerText = costos.traje;
+        }
     }
     actualizarUI();
 }
 
-function cerrarTienda() { document.getElementById("shop-menu").style.display = "none"; }
+function cerrarTiendas() { 
+    document.getElementById("shop-menu").style.display = "none"; 
+    document.getElementById("block-shop-menu").style.display = "none"; 
+    document.getElementById("portable-inv-menu").style.display = "none";
+    mochilaAbiertaPortatil = false;
+}
 
 function chequear_colision(px, py) {
-    const esquinas = [{ x: px-8, y: py-8 }, { x: px+8, y: py-8 }, { x: px-8, y: py+8 }, { x: px+8, y: py+8 }];
+    const esquinas = [
+        { x: px - player.radius + 4, y: py - player.radius + 4 }, 
+        { x: px + player.radius - 4, y: py - player.radius + 4 }, 
+        { x: px - player.radius + 4, y: py + player.radius - 4 }, 
+        { x: px + player.radius - 4, y: py + player.radius - 4 }
+    ];
     for (let eq of esquinas) {
         let block = grid[`${Math.floor(eq.x / TILE_SIZE)},${Math.floor(eq.y / TILE_SIZE)}`]?.tipo;
-        if (block === "rock" || block === "shop_lights" || block === "deposit_pad" || block === "shop_main") return true;
+        if (block === "rock" || block === "shop_lights" || block === "deposit_pad" || 
+            block === "shop_main" || block === "light_block" || 
+            block === "strong_light_block" || block === "turret_block") return true;
     }
     return false;
 }
@@ -432,9 +863,14 @@ function simular_gas_volumetrico(delta) {
 
 function renderizar_graficos() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+    
+    if (!juegoIniciado && !gameOver) {
+        camera.x = 30 * TILE_SIZE - canvas.width / 2;
+        camera.y = 25 * TILE_SIZE - canvas.height / 2;
+    }
+
     ctx.save(); ctx.translate(-camera.x, -camera.y);
 
-    // Dibujar Celdas base
     for (const key in grid) {
         const [gx, gy] = key.split(",").map(Number);
         const tileX = gx * TILE_SIZE; const tileY = gy * TILE_SIZE;
@@ -448,9 +884,28 @@ function renderizar_graficos() {
             ctx.fillStyle = "#a8bc00"; ctx.fillRect(tileX, tileY, TILE_SIZE, TILE_SIZE);
         } else if (grid[key].tipo === "shop_main") {
             ctx.fillStyle = "#ff4500"; ctx.fillRect(tileX, tileY, TILE_SIZE, TILE_SIZE);
-        } else if (grid[key].tipo === "light_block") {
-            ctx.fillStyle = "#00ffff"; ctx.fillRect(tileX, tileY, TILE_SIZE, TILE_SIZE);
-        } else {
+        } 
+        else if (grid[key].tipo === "light_block") {
+            ctx.fillStyle = "#1e272c"; ctx.fillRect(tileX, tileY, TILE_SIZE, TILE_SIZE);
+            ctx.fillStyle = "#00ffff"; ctx.beginPath(); ctx.arc(tileX+20, tileY+20, 8, 0, Math.PI*2); ctx.fill();
+            ctx.strokeStyle = "#ffffff"; ctx.strokeRect(tileX+4, tileY+4, TILE_SIZE-8, TILE_SIZE-8);
+        } 
+        else if (grid[key].tipo === "strong_light_block") {
+            ctx.fillStyle = "#2c1e2d"; ctx.fillRect(tileX, tileY, TILE_SIZE, TILE_SIZE);
+            ctx.fillStyle = "#ff00ff"; ctx.beginPath(); ctx.arc(tileX+20, tileY+20, 11, 0, Math.PI*2); ctx.fill();
+            ctx.strokeStyle = "#ffb3ff"; ctx.lineWidth = 2; ctx.strokeRect(tileX+2, tileY+2, TILE_SIZE-4, TILE_SIZE-4); ctx.lineWidth = 1;
+        } 
+        else if (grid[key].tipo === "turret_block") {
+            ctx.fillStyle = "#34495e"; ctx.fillRect(tileX, tileY, TILE_SIZE, TILE_SIZE);
+            ctx.fillStyle = "#7f8c8d"; ctx.beginPath(); ctx.arc(tileX+20, tileY+20, 14, 0, Math.PI*2); ctx.fill();
+            ctx.save();
+            ctx.translate(tileX + 20, tileY + 20);
+            ctx.rotate(grid[key].rotacionTurret || 0);
+            ctx.fillStyle = "#111111"; ctx.fillRect(0, -4, 18, 8);
+            ctx.fillStyle = "#e74c3c"; ctx.fillRect(14, -2, 4, 4);  
+            ctx.restore();
+        } 
+        else {
             ctx.fillStyle = "#0a0914"; ctx.fillRect(tileX, tileY, TILE_SIZE, TILE_SIZE);
             if (grid[key].gas > 0.1) {
                 ctx.fillStyle = `rgba(0, 255, 68, ${grid[key].gas / 100 * 0.75})`; ctx.fillRect(tileX, tileY, TILE_SIZE, TILE_SIZE);
@@ -458,57 +913,85 @@ function renderizar_graficos() {
         }
     }
 
-    // Dibujar Cofres
+    ctx.lineWidth = 2;
+    for (let l of laseresTorreta) {
+        ctx.strokeStyle = "rgba(0, 255, 255, " + (l.vidaUtil * 2) + ")";
+        ctx.beginPath(); ctx.moveTo(l.x, l.y); ctx.lineTo(l.targetX, l.targetY); ctx.stroke();
+    }
+    ctx.lineWidth = 1;
+
     for (let c of cofres) {
         if (!c.reclamado) {
             ctx.fillStyle = "#ffd700"; ctx.fillRect(c.x - 8, c.y - 8, 16, 16);
-            ctx.strokeStyle = "#ffffff"; ctx.strokeRect(c.x - 8, c.y - 8, 16, 16);
         }
     }
 
-    // Dibujar Enemigos (Drones espías hostiles)
     for (let e of enemigos) {
-        ctx.fillStyle = "#9400d3"; ctx.beginPath(); ctx.arc(e.x, e.y, 8, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "#ff0000"; ctx.fillRect(e.x - 2, e.y - 2, 4, 4); // Ojo central rojo
+        if (e.vida <= 0) continue;
+        ctx.fillStyle = e.tiempoAturdido > 0 ? "#4682b4" : e.alerta ? "#ff0055" : "#9400d3"; 
+        ctx.beginPath(); ctx.arc(e.x, e.y, 8, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#ff0000"; ctx.fillRect(e.x - 10, e.y - 14, 20, 3);
+        ctx.fillStyle = "#00ff00"; ctx.fillRect(e.x - 10, e.y - 14, (e.vida / 100) * 20, 3);
     }
 
-    // Dibujar Jugador
-    ctx.save(); ctx.translate(player.x, player.y); ctx.rotate(player.angle);
-    ctx.fillStyle = "#ff4500"; ctx.beginPath(); ctx.arc(0, 0, player.radius, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#ffffff"; ctx.fillRect(5, -2, 4, 4);
-    ctx.restore(); ctx.restore();
+    for (let p of particulas) {
+        ctx.save(); ctx.globalAlpha = p.alpha; ctx.fillStyle = p.color; ctx.beginPath(); 
+        if(p.tipo === "shockwave") ctx.arc(p.x, p.y, p.radius * 2, 0, Math.PI * 2);
+        else ctx.rect(p.x - p.radius, p.y - p.radius, p.radius * 2, p.radius * 2);
+        ctx.fill(); ctx.restore();
+    }
 
-    // MÁSCARA RADIAL DE SOMBRAS ORGANIZADA
-    const maskCanvas = document.createElement("canvas");
-    maskCanvas.width = canvas.width; maskCanvas.height = canvas.height;
-    const mCtx = maskCanvas.getContext("2d");
-    mCtx.fillStyle = "#030206"; mCtx.fillRect(0, 0, canvas.width, canvas.height);
-    mCtx.globalCompositeOperation = "destination-out";
+    if (juegoIniciado && !gameOver) {
+        ctx.save(); ctx.translate(player.x, player.y); ctx.rotate(player.angle);
+        ctx.fillStyle = "#475569"; ctx.fillRect(-24, -6, 6, 12);
+        ctx.lineWidth = 3; ctx.strokeStyle = "#1e1b4b"; ctx.fillStyle = "#ff4500"; 
+        ctx.beginPath(); ctx.arc(0, 0, player.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#b91c1c"; ctx.fillRect(-6, -22, 10, 5); ctx.fillRect(-6, 17, 10, 5);
+        ctx.fillStyle = "#64748b"; ctx.fillRect(10, 5, 14, 6); 
+        ctx.fillStyle = "#94a3b8"; ctx.beginPath(); ctx.moveTo(24, 4); ctx.lineTo(36, 8); ctx.lineTo(24, 12); ctx.closePath(); ctx.fill();
+        let visorGrad = ctx.createLinearGradient(0, -9, 14, 3); visorGrad.addColorStop(0, "#00ffff"); visorGrad.addColorStop(1, "#0369a1");
+        ctx.fillStyle = visorGrad; ctx.fillRect(6, -9, 9, 16);
+        ctx.restore();
+    }
 
-    // Aura Bot
-    const sPx = player.x - camera.x; const sPy = player.y - camera.y;
-    let gBot = mCtx.createRadialGradient(sPx, sPy, 5, sPx, sPy, 130);
-    gBot.addColorStop(0, "rgba(0,0,0,1)"); gBot.addColorStop(1, "rgba(0,0,0,0)");
-    mCtx.fillStyle = gBot; mCtx.beginPath(); mCtx.arc(sPx, sPy, 130, 0, Math.PI * 2); mCtx.fill();
+    ctx.restore();
 
-    // Iluminación fija de la Base
-    let bX = 30 * TILE_SIZE + TILE_SIZE/2 - camera.x; let bY = 30 * TILE_SIZE + TILE_SIZE/2 - camera.y;
-    let gBase = mCtx.createRadialGradient(bX, bY, 40, bX, bY, 260);
-    gBase.addColorStop(0, "rgba(0,0,0,1)"); gBase.addColorStop(1, "rgba(0,0,0,0)");
-    mCtx.fillStyle = gBase; mCtx.beginPath(); mCtx.arc(bX, bY, 260, 0, Math.PI*2); mCtx.fill();
+    // FILTRO DINÁMICO DE NIEBLA
+    if (juegoIniciado && !gameOver) {
+        const maskCanvas = document.createElement("canvas");
+        maskCanvas.width = canvas.width; maskCanvas.height = canvas.height;
+        const mCtx = maskCanvas.getContext("2d");
+        mCtx.fillStyle = "#030206"; mCtx.fillRect(0, 0, canvas.width, canvas.height);
+        mCtx.globalCompositeOperation = "destination-out";
 
-    // Luces de Linternas Desplegadas
-    for (const key in grid) {
-        if (grid[key].tipo === "light_block") {
-            const [gx, gy] = key.split(",").map(Number);
-            const sX = (gx * TILE_SIZE + TILE_SIZE / 2) - camera.x; const sY = (gy * TILE_SIZE + TILE_SIZE / 2) - camera.y;
-            let gS = mCtx.createRadialGradient(sX, sY, 10, sX, sY, 280);
-            gS.addColorStop(0, "rgba(0, 0, 0, 1)"); gS.addColorStop(0.4, "rgba(0, 0, 0, 0.7)"); gS.addColorStop(1, "rgba(0, 0, 0, 0)");
-            mCtx.fillStyle = gS; mCtx.beginPath(); mCtx.arc(sX, sY, 280, 0, Math.PI * 2); mCtx.fill();
+        const sPx = player.x - camera.x; const sPy = player.y - camera.y;
+        let gBot = mCtx.createRadialGradient(sPx, sPy, 5, sPx, sPy, 140);
+        gBot.addColorStop(0, "rgba(0,0,0,1)"); gBot.addColorStop(1, "rgba(0,0,0,0)");
+        mCtx.fillStyle = gBot; mCtx.beginPath(); mCtx.arc(sPx, sPy, 140, 0, Math.PI * 2); mCtx.fill();
+
+        let bX = 30 * TILE_SIZE + TILE_SIZE/2 - camera.x; let bY = 30 * TILE_SIZE + TILE_SIZE/2 - camera.y;
+        let gBase = mCtx.createRadialGradient(bX, bY, 40, bX, bY, 260);
+        gBase.addColorStop(0, "rgba(0,0,0,1)"); gBase.addColorStop(1, "rgba(0,0,0,0)");
+        mCtx.fillStyle = gBase; mCtx.beginPath(); mCtx.arc(bX, bY, 260, 0, Math.PI*2); mCtx.fill();
+
+        for (const key in grid) {
+            if (grid[key].tipo === "light_block") {
+                const [gx, gy] = key.split(",").map(Number);
+                const sX = (gx * TILE_SIZE + TILE_SIZE / 2) - camera.x; const sY = (gy * TILE_SIZE + TILE_SIZE / 2) - camera.y;
+                let gS = mCtx.createRadialGradient(sX, sY, 10, sX, sY, 280);
+                gS.addColorStop(0, "rgba(0, 0, 0, 1)"); gS.addColorStop(1, "rgba(0, 0, 0, 0)");
+                mCtx.fillStyle = gS; mCtx.beginPath(); mCtx.arc(sX, sY, 280, 0, Math.PI * 2); mCtx.fill();
+            }
+            else if (grid[key].tipo === "strong_light_block") {
+                const [gx, gy] = key.split(",").map(Number);
+                const sX = (gx * TILE_SIZE + TILE_SIZE / 2) - camera.x; const sY = (gy * TILE_SIZE + TILE_SIZE / 2) - camera.y;
+                let gS = mCtx.createRadialGradient(sX, sY, 25, sX, sY, 700);
+                gS.addColorStop(0, "rgba(0, 0, 0, 1)"); gS.addColorStop(1, "rgba(0, 0, 0, 0)");
+                mCtx.fillStyle = gS; mCtx.beginPath(); mCtx.arc(sX, sY, 700, 0, Math.PI * 2); mCtx.fill();
+            }
         }
+        ctx.save(); ctx.globalCompositeOperation = "multiply"; ctx.drawImage(maskCanvas, 0, 0); ctx.restore();
     }
-
-    ctx.save(); ctx.globalCompositeOperation = "multiply"; ctx.drawImage(maskCanvas, 0, 0); ctx.restore();
 }
 
 window.addEventListener("resize", () => { canvas.width = window.innerWidth; canvas.height = window.innerHeight; });
